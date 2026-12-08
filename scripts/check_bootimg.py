@@ -42,8 +42,16 @@ def check(path, expect_compatible=b"vnpt,lotuss3"):
     if page_size not in (2048, 4096):
         return problems
     kernel = data[page_size:page_size + kernel_size]
+    if kernel[0x38:0x3C] == b"ARMd" and kernel[:4] == b"\x12\x00\x00\xea":
+        # zimage64 self-extracting kernel: DTB appended after the compressed payload
+        i = kernel.rfind(FDT_MAGIC)
+        if i < 0:
+            problems.append("no DTB appended to the zimage64 kernel")
+        elif expect_compatible not in kernel[i:]:
+            problems.append("appended DTB does not contain compatible %r" % expect_compatible.decode())
+        return problems
     if kernel[:2] != b"\x1f\x8b":
-        return problems + ["kernel section is not gzip (expected Image.gz + appended DTB)"]
+        return problems + ["kernel section is neither gzip (Image.gz + DTB) nor zimage64"]
     d = zlib.decompressobj(31)
     try:
         d.decompress(kernel)
