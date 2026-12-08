@@ -1,0 +1,51 @@
+import os
+import shutil
+import struct
+import sys
+import tempfile
+import unittest
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from check_bootimg import check  # noqa: E402
+
+STOCK = os.path.expanduser("~/Desktop/LotusS3_backup_20261204/boot.bin")
+
+
+class CheckBootimgTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp)
+
+    def _copy(self, name="b.img"):
+        p = os.path.join(self.tmp, name)
+        shutil.copyfile(STOCK, p)
+        return p
+
+    def test_stock_boot_passes_with_stock_compat(self):
+        self.assertEqual(check(STOCK, b"mediatek,MT6735"), [])
+
+    def test_requires_lotus_dtb(self):
+        problems = check(STOCK)
+        self.assertTrue(any("vnpt,lotuss3" in p for p in problems), problems)
+
+    def test_rejects_oversize(self):
+        p = self._copy()
+        with open(p, "r+b") as f:
+            f.seek(16)  # ramdisk_size: header now describes an image > 16 MiB
+            f.write(struct.pack("<I", 0x1000000))
+        problems = check(p, b"mediatek,MT6735")
+        self.assertTrue(any("16 MiB" in m for m in problems), problems)
+
+    def test_rejects_bad_offsets(self):
+        p = self._copy()
+        with open(p, "r+b") as f:
+            f.seek(12)
+            f.write(struct.pack("<I", 0x10008000))
+        problems = check(p, b"mediatek,MT6735")
+        self.assertTrue(any("kernel_addr" in m for m in problems), problems)
+
+
+if __name__ == "__main__":
+    unittest.main()
