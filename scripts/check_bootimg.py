@@ -36,6 +36,9 @@ def check(path, expect_compatible=b"vnpt,lotuss3"):
     for name, want in EXPECT.items():
         if fields[name] != want:
             problems.append("%s is 0x%x, expected 0x%x" % (name, fields[name], want))
+    cmdline = data[64:576].split(b"\0")[0]
+    if b"bootopt=64S3,32N2,64N2" not in cmdline:
+        problems.append("header cmdline lacks bootopt=64S3,32N2,64N2 (stock LK would enter the kernel in AArch32): %r" % cmdline[:80])
     if page_size not in (2048, 4096):
         return problems
     kernel = data[page_size:page_size + kernel_size]

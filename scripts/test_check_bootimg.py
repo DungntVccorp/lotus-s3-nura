@@ -46,6 +46,15 @@ class CheckBootimgTest(unittest.TestCase):
         problems = check(p, b"mediatek,MT6735")
         self.assertTrue(any("kernel_addr" in m for m in problems), problems)
 
+    def test_requires_bootopt_64bit_kernel(self):
+        # stock LK only switches to AArch64 when the header cmdline has bootopt=...,64N2
+        p = self._copy()
+        with open(p, "r+b") as f:
+            f.seek(64)
+            f.write(b"console=tty0".ljust(512, b"\0"))
+        problems = check(p, b"mediatek,MT6735")
+        self.assertTrue(any("bootopt" in m for m in problems), problems)
+
 
 if __name__ == "__main__":
     unittest.main()
