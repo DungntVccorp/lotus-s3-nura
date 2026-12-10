@@ -1,0 +1,13 @@
+#!/bin/sh
+# VNPT Lotus S3 (Nura Linux) on USB: lotus0 = 172.16.43.2, Lotus = 172.16.43.1 and LAN IP @LAN_IP@.
+# .205 answers ARP for .167 on eth0 (proxy ARP) and routes it to lotus0, so the Lotus is on the LAN.
+# NAT for its 172.16.43.1 address as a fallback. By hand: /etc/NetworkManager/dispatcher.d/51-lotus-usb lotus0 up
+[ "$1" = lotus0 ] && [ "$2" = up ] || exit 0
+P=172.16.43.1 LANIP=@LAN_IP@
+add() { t=$1; shift; c=$1; shift; iptables -t $t -C $c "$@" 2>/dev/null || iptables -t $t -I $c "$@"; }
+add nat POSTROUTING -s 172.16.43.0/30 -o eth0 -j MASQUERADE
+add filter FORWARD -i lotus0 -j ACCEPT
+add filter FORWARD -o lotus0 -j ACCEPT
+ip route replace $LANIP/32 via $P dev lotus0
+ip neigh replace proxy $LANIP dev eth0
+/usr/local/sbin/garp $LANIP eth0

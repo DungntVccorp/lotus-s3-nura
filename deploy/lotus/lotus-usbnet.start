@@ -1,0 +1,13 @@
+#!/bin/sh
+# /etc/local.d/lotus-usbnet.start — USB network when plugged into .205 (or a Mac).
+# Own /30 (no clash with the iPhone's 172.16.42.0/30 on .205), LAN IP @LAN_IP@ (.205 proxy-ARPs it),
+# default route + DNS via the host. The initramfs address 172.16.42.1/16 stays as a rescue path from a Mac.
+# (Not an init.d service: with the clock reset to 1970 at boot, OpenRC skips init scripts with "future" mtimes.)
+USBIF=usb0 ME=172.16.43.1 HOST=172.16.43.2 LANIP=@LAN_IP@
+ip addr add $ME/30 dev $USBIF 2>/dev/null
+ip addr add $LANIP/32 dev $USBIF 2>/dev/null
+ip link set $USBIF up
+ip route replace default via $HOST dev $USBIF src $LANIP
+# the clock starts at 1970: sync it now that there is a route
+rc-service ntpd restart >/dev/null 2>&1 &
+exit 0

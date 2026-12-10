@@ -1,0 +1,3 @@
+# DHCP for the USB host (Mac or .205): hands out 172.16.43.2 (see /etc/init.d/lotus-usbnet)
+UNUDHCPD_SERVER=172.16.43.1
+UNUDHCPD_CLIENT=172.16.43.2

@@ -1,0 +1,2 @@
+# VNPT Lotus S3 (postmarketOS/Nura gadget 18d1:d001, NCM): fixed name so it never takes usb0 from the iPhone
+SUBSYSTEM=="net", ACTION=="add", ATTRS{idVendor}=="18d1", ATTRS{idProduct}=="d001", NAME="lotus0"

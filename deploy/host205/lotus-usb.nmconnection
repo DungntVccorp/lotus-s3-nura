@@ -1,0 +1,15 @@
+[connection]
+id=lotus-usb
+type=ethernet
+interface-name=lotus0
+autoconnect=true
+
+[ethernet]
+
+[ipv4]
+method=manual
+address1=172.16.43.2/30
+never-default=true
+
+[ipv6]
+method=disabled
