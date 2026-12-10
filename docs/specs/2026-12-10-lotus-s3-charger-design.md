@@ -34,7 +34,7 @@ Với máy cắm điện liên tục, điều quan trọng nhất là:
 - **Thất bại nếu** (kể cả khi "chạy được")
   - sạc khi chưa đọc được nhiệt độ hợp lệ;
   - còn để sạc bật khi Linux treo;
-  - vượt **4.2 V** hoặc **450 mA**;
+  - vượt **4.2 V** hoặc **450 mA** (trần cứng);
   - pin vẫn tụt dần khi cắm 24/24;
   - ghi vào phân vùng nào khác ngoài `boot`/`userdata`.
 
@@ -132,7 +132,7 @@ Mỗi vòng làm theo thứ tự:
 
 ### Giới hạn phần cứng, đặt rõ lúc probe, không kế thừa từ LK
 
-- **Dòng sạc** `CS_VTH` = 450 mA. Trần cứng trong code là 450 mA, vì cổng USB 2.0 chỉ cấp 500 mA.
+- **Dòng sạc** `CS_VTH` mặc định = **200 mA**. Trần cứng trong code là 450 mA, vì cổng USB 2.0 chỉ cấp 500 mA.
 - **Áp CV** đặt khoảng 100 mV trên mV(end), làm chốt chặn phần cứng phía sau ngưỡng của phần mềm. Trần cứng trong code là **4.2 V**.
 - **Ngưỡng quá áp** `VBAT_OV_VTH` = 4.3 V (giá trị 2 theo BSP), bật `VBAT_OV_EN`.
 - **Ngưỡng điện áp sạc cao** `VCDT_HV_VTH` = 6.5 V, bật `VCDT_HV_EN`.
@@ -147,7 +147,8 @@ Mỗi vòng làm theo thứ tự:
   - `voltage_now`, `temp`;
   - `capacity`: % ước lượng từ bảng OCV, chỉ để tham khảo;
   - `charge_control_start_threshold` và `charge_control_end_threshold`: ghi được, đơn vị %, mặc định 50/70;
-  - `constant_charge_current` và `constant_charge_voltage`: chỉ đọc;
+  - `constant_charge_current`: ghi được, kẹp ≤ 450 mA, mặc định 200 mA;
+  - `constant_charge_voltage`: chỉ đọc;
   - `current_now` (tuỳ chọn): tính từ (ISENSE − BATSNS) / R_SENSE, chỉ bật nếu Pha 1 thấy hợp lý.
 - `power_supply` loại USB, tên `usb`: `online` (lấy từ CHRDET), `voltage_now` (lấy từ VCDT).
 - Mỗi lần đổi trạng thái thì ghi một dòng `dev_info`.
@@ -174,7 +175,7 @@ Nếu kernel mới hỏng: vào Fastboot, `fastboot flash boot out/boot-nura.img
 - **Pha 2: bật sạc.**
   - Kiểm tra:
     - VBAT tăng khi đang sạc;
-    - nếu có `current_now` thì dòng > 0 và ≤ 450 mA;
+    - nếu có `current_now` thì dòng > 0 và ≤ mức đã đặt (200 mA);
     - sạc dừng đúng ngưỡng end và tiếp tục đúng ngưỡng start (có thể tạm đặt dải hẹp để quan sát nhanh).
   - **Thử fail-safe**: một nút debug dừng việc gia hạn CHRWDT, xác nhận `CHR_EN` về 0 trong thời gian TD. Đây cũng là cách đo bảng TD.
 - **Pha 3: chạy thử 24 giờ** (cắm Mac, sau đó cắm .205).
@@ -187,7 +188,9 @@ Nếu kernel mới hỏng: vào Fastboot, `fastboot flash boot out/boot-nura.img
 ## Tải dự kiến (người dùng trả lời, 2026-12-10)
 
 - Máy chạy vài service nhỏ, không build. Tải thỉnh thoảng mới cao, không cao liên tục.
-- Vì vậy giữ trần **450 mA**. Không giới hạn CPU, không nâng trần.
+- Vì vậy **dòng sạc mặc định là 200 mA** (người dùng chốt; chip không có mức 100 mA, các mức gần nhất là 70 và 200).
+  Dòng này chỉnh được qua sysfs, nhưng không vượt trần cứng 450 mA. Không giới hạn CPU.
+- Máy sẽ cắm vào **cổng 1 của máy .205** (giống iPhone).
 - Nếu Pha 3 thấy pin tụt dần, thì khi đó mới xét lại (hỏi người dùng về cổng USB của .205).
 
 ## Quyết định bổ sung sau khi soát (của Claude, người dùng có thể sửa)
