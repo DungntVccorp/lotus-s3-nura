@@ -1,10 +1,4 @@
 #!/bin/sh
 # /etc/acpi/PWRF/00000080 — run by busybox acpid on a power-key press (KEY_POWER).
-# Toggles the LCD backlight (gpio-backlight on GPIO69). Replaces the stock action, which was `poweroff`.
-BL=$(ls -d /sys/class/backlight/* 2>/dev/null | head -1)
-[ -n "$BL" ] || exit 0
-if [ "$(cat "$BL/bl_power")" = 0 ]; then
-	echo 4 > "$BL/bl_power"	# FB_BLANK_POWERDOWN: backlight off
-else
-	echo 0 > "$BL/bl_power"	# FB_BLANK_UNBLANK: backlight on
-fi
+# Toggles the screen. Replaces the stock action, which was `poweroff`.
+exec /usr/local/bin/display toggle >/dev/null

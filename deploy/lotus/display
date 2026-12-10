@@ -1,0 +1,13 @@
+#!/bin/sh
+# display on|off|status — Lotus S3 port of Orchard's n61-home-server `display`.
+# The backlight here is gpio-backlight on GPIO69: on/off only (max_brightness 1), so no percentage.
+# The panel keeps the picture while the backlight is off (simpledrm keeps scanning LK's buffer).
+[ "$1" = status ] || [ "$(id -u)" = 0 ] || exec sudo "$0" "$@"
+b=$(ls -d /sys/class/backlight/* | head -1)
+case "$1" in
+off) echo 4 > $b/bl_power; echo off;;
+on) echo 1 > $b/brightness; echo 0 > $b/bl_power; echo on;;
+toggle) if [ "$(cat $b/bl_power)" = 0 ]; then exec "$0" off; else exec "$0" on; fi;;
+status) echo "brightness $(cat $b/brightness)/$(cat $b/max_brightness) bl_power $(cat $b/bl_power)";;
+*) echo "usage: display on|off|toggle|status"; exit 1;;
+esac

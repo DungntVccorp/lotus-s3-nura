@@ -62,9 +62,15 @@ Lotus DTB, which the stock 3.18 kernel cannot use. Use **Fastboot** mode (still 
 ## Screen and power key
 
 - Short press on the power key toggles the LCD backlight (on ↔ off). Busybox `acpid` (default runlevel) runs
-  `/etc/acpi/PWRF/00000080`, which we replaced (it was `poweroff`!) with `deploy/lotus/screen-toggle`.
+  `/etc/acpi/PWRF/00000080`, which we replaced (it was `poweroff`!) with `deploy/lotus/screen-toggle` (→ `display toggle`).
 - Backlight = `gpio-backlight` on **GPIO69** (high = on): `/sys/class/backlight/backlight/bl_power` (0 on, 4 off).
   GPIO129 (DISP_PWM function) and GPIO61 do not affect it.
+- **Status page:** `statusd` (Lotus port of Orchard's `examples/n61-home-server/statusd`, source in `statusd/`)
+  draws time, network, CPU, RAM, disk and battery into `/dev/fb0`. Service `statusd` (default runlevel) unbinds
+  fbcon at start (rebinds on stop), redraws every 5 s while the backlight is on, and turns the screen off 60 s
+  after it came on (`--off-after N` in `/etc/init.d/statusd`, 0 = never). `display on|off|toggle|status`
+  (`deploy/lotus/display`) is what the power key and statusd call. Built on the phone: `cargo build --release`
+  in `~/statusd` (cargo from apk, ~1 min), binary copied to `/usr/local/sbin/statusd`.
 - Power key = `mtk-pmic-keys` (`/dev/input/event0`). A long press is still handled by the PMIC itself
   (`mediatek,long-press-mode = <1>`).
 - Kernel r17 is installed by `apk add` on the phone, which regenerates `/boot/boot.img`; that file was checked with
