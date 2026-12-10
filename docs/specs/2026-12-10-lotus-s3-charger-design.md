@@ -184,6 +184,16 @@ Nếu kernel mới hỏng: vào Fastboot, `fastboot flash boot out/boot-nura.img
     - nhiệt độ pin cao nhất < 45 °C.
   - Ghi kết quả vào ledger và NOTES.
 
+## Quyết định bổ sung sau khi soát (của Claude, người dùng có thể sửa)
+
+- **Ai xác nhận một pha đã đạt:** Claude, dựa trên số đo. Trước khi bật sạc lần đầu (chuyển từ Pha 1 sang Pha 2), Claude báo số liệu cho người dùng.
+- **Ghi log lâu dài:** mỗi phút ghi một dòng vào `/var/log/battery.csv`, gồm thời gian, VBAT, nhiệt độ, VCDT, trạng thái và `CHRDET`. Dùng một dịch vụ OpenRC nhỏ đọc sysfs. Nhờ đó, phép thử rút cáp (lúc đó mất SSH) và lần chạy 24 giờ đọc lại được sau.
+- **Khi fail-closed kéo dài:**
+  - Driver báo `health` = Unspecified failure hoặc Overheat/Cold, và ghi `dev_warn` mỗi phút.
+  - Khi VBAT ≤ 3450 mV (gần 0 % theo bảng OCV): gọi `orderly_poweroff()` để tắt máy sạch, tránh hỏng ext4.
+  - Sau khi cạn pin, máy có tự lên lại khi còn cắm USB hay không thì phụ thuộc LK, và được **quan sát**, không thiết kế.
+- **Kernel treo:** không nằm trong phạm vi này. Việc dùng `mtk-wdt` để tự reboot được ghi ở NOTES như một việc riêng cho sau.
+
 ## Phần để builder tự quyết
 
 - Chu kỳ vòng điều khiển và số mẫu ADC lấy trung bình.
