@@ -43,9 +43,17 @@ Installed 2026-12-10. Headless (ui=none), OpenRC, SSH over USB.
 8. Without the right DT, the CPUXGPT (the arch-timer source) is never enabled, every `udelay` spins forever,
    and the kernel hangs in the first initcall that waits (jitterentropy).
 
+## Recovery Mode does not work while Nura is installed
+
+`recovery` holds the stock image again, but LK gives it the DTB from `boot` (quirk 1), i.e. the mainline
+Lotus DTB, which the stock 3.18 kernel cannot use. Use **Fastboot** mode (still works) or mtkclient instead.
+
 ## Updating the system
 
-- Packages: `ssh … 'sudo apk upgrade'`.
+- The phone only has `usb0` (no route to the internet) and its clock resets to Jan 1, so `apk upgrade`
+  on the phone does not work as-is. Update by rebuilding with pmbootstrap on the Mac.
+- **Do not take `linux-postmarketos-mediatek-mt6735` from the upstream repo**: it lacks the Lotus DTB, the
+  forced cmdline and the g_cdc fix. Always build it from the local pmaports branch `vnpt-lotuss3`.
 - A new kernel/initramfs ends up in `/boot`, but LK boots the `boot` **partition**. After a kernel update,
   either flash the new `/boot/boot.img` from the phone (`sudo dd if=/boot/boot.img of=/dev/mmcblk0p7 bs=1M conv=fsync`),
   or rebuild with pmbootstrap and `fastboot flash boot` it (one flash per fastboot entry).
@@ -69,18 +77,23 @@ Only `boot` (p7), `recovery` (p8) and `userdata` (p22) may be written.
 
 Backup: `~/Desktop/LotusS3_backup_20261204/` (SHA256SUMS inside). `system` and `cache` were never touched.
 
-Option A — fastboot (Vol+ and power → Select Boot Mode → Fastboot), **one flash per fastboot entry**:
+**Untested since the install.** `userdata_empty_lk.img` uses DONT_CARE for its zero regions (quirk 7), so
+userdata must be **erased first**, otherwise Nura's bytes stay in those regions and corrupt the new ext4.
+
+Option A — fastboot (Vol+ and power → Select Boot Mode → Fastboot), **one command per fastboot entry**:
 
 1. `fastboot flash boot ~/Desktop/LotusS3_backup_20261204/boot.bin`, then power off and enter fastboot again.
-2. `fastboot flash userdata ~/Desktop/LotusS3_backup_20261204/userdata_empty_lk.img`
+2. `fastboot erase userdata`, then power off and enter fastboot again.
+3. `fastboot flash userdata ~/Desktop/LotusS3_backup_20261204/userdata_empty_lk.img`
    (empty ext4, LK-compatible sparse; stock recovery cannot format userdata by itself), then power off.
-3. Boot normally. Android starts with an empty /data.
+4. Boot normally. Android starts with an empty /data.
 
 Option B — mtkclient (several partitions in one session, needs the preloader window):
 
     cd ~/Desktop/mtkclient
-    ./mtk_venv/bin/python mtk.py --vid 0x0e8d --pid 0x2000 w boot ~/Desktop/LotusS3_backup_20261204/boot.bin
-    # then flash userdata with the empty image as in step 2, or a raw empty ext4 of the userdata size
+    M="./mtk_venv/bin/python mtk.py --vid 0x0e8d --pid 0x2000"
+    $M multi "w boot ~/Desktop/LotusS3_backup_20261204/boot.bin;e userdata;reset"
+    # then flash userdata_empty_lk.img with fastboot as in step 3
 
 If Android does not boot, also restore `system.bin` and `cache.bin` from the backup (mtkclient `w system,cache …`).
 
