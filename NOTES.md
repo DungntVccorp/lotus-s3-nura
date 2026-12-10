@@ -4,13 +4,24 @@ Installed 2026-12-10. Headless (ui=none), OpenRC, SSH over USB.
 
 ## Access
 
-- Plug in USB. The phone serves DHCP on USB-NCM: the Mac gets `172.16.42.2`, the phone is `172.16.42.1`.
-- `ssh -F /dev/null user@172.16.42.1`. The password was set by the owner at install time.
-  `-F /dev/null` is needed on this Mac because `~/.ssh/orchard.conf` (included from `~/.ssh/config`)
-  sends every connection to 172.16.42.1 through the `orchard` iPhone proxy.
-- `out/phssh.sh '<cmd>'` runs a command non-interactively. Its askpass helper lives in the
-  session scratchpad and is gone after the session ends.
-- The phone has no working RTC sync: the clock starts at Jan 1 on every boot.
+- **Home: USB port 1 of .205** (Armbian, `root@@HOST_IP@`), next to the iPhone. From the LAN:
+  `ssh user@@LAN_IP@`. The password was set by the owner at install time.
+- How it works (mirrors the iPhone, which is `usb0` / @IPHONE_IP@ on .205):
+  - .205: udev `/etc/udev/rules.d/71-lotus-usb.rules` names the gadget (18d1:d001) `lotus0`; NM profile
+    `lotus-usb` = static 172.16.43.2/30; `/etc/NetworkManager/dispatcher.d/51-lotus-usb` adds proxy ARP for
+    @LAN_IP@ on eth0, a /32 route to the phone, FORWARD accept and NAT for 172.16.43.0/30.
+  - phone: `/etc/local.d/lotus-usbnet.start` adds 172.16.43.1/30 + @LAN_IP@/32 on usb0, default route via
+    172.16.43.2 (src .167) and restarts ntpd; `/etc/resolv.conf` = @LAN_DNS@;
+    `/etc/conf.d/unudhcpd.usb0` hands 172.16.43.2 to a host that asks by DHCP (e.g. a Mac).
+  - Copies of all these files: `deploy/host205/`, `deploy/lotus/`.
+- On a Mac (rescue): the Mac gets 172.16.43.2 by DHCP, or keeps 172.16.42.2; the phone keeps the initramfs
+  address 172.16.42.1/16 as well. For 172.16.42.1 use `ssh -F /dev/null user@172.16.42.1`, because
+  `~/.ssh/orchard.conf` (included from `~/.ssh/config`) sends 172.16.42.1 through the `orchard` iPhone proxy.
+- `out/phssh.sh '<cmd>'` / `out/phsudo.sh '<cmd>'` run commands (`PH_IP=@LAN_IP@` to use the LAN address).
+  Their askpass helper lives in the session scratchpad and is gone after the session ends.
+- **Clock:** no RTC driver for the MT6328 yet. `hwclock` was replaced by `swclock` (restores the last shutdown
+  time at boot) and `ntpd` syncs once the route is up. With the clock at 1970, OpenRC ignored init.d scripts with
+  "future" mtimes — that is why the network setup lives in `/etc/local.d`.
 
 ## What is on the phone
 
@@ -50,8 +61,7 @@ Lotus DTB, which the stock 3.18 kernel cannot use. Use **Fastboot** mode (still 
 
 ## Updating the system
 
-- The phone only has `usb0` (no route to the internet) and its clock resets to Jan 1, so `apk upgrade`
-  on the phone does not work as-is. Update by rebuilding with pmbootstrap on the Mac.
+- On .205 the phone has internet (NAT/proxy ARP through .205), so `sudo apk upgrade` works for normal packages.
 - **Do not take `linux-postmarketos-mediatek-mt6735` from the upstream repo**: it lacks the Lotus DTB, the
   forced cmdline and the g_cdc fix. Always build it from the local pmaports branch `vnpt-lotuss3`.
 - A new kernel/initramfs ends up in `/boot`, but LK boots the `boot` **partition**. After a kernel update,
