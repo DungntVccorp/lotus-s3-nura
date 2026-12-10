@@ -27,7 +27,7 @@ Installed 2026-12-10. Headless (ui=none), OpenRC, SSH over USB.
 
 | Partition | Content |
 |---|---|
-| boot (mmcblk0p7) | `out/boot-nura.img` (sha256 28e1b606…) — kernel 7.0.10 + DTB + initramfs |
+| boot (mmcblk0p7) | kernel r17 `/boot/boot.img` (sha256 b49be102…; was `out/boot-nura.img` 28e1b606…) |
 | userdata (mmcblk0p22) | `out/vnpt-lotuss3.img` (raw, GPT with pmOS_boot + pmOS_root; root grew to 24.8 G on first boot), sha256 acda7f8b… |
 | recovery (mmcblk0p8) | stock (`LotusS3_backup_20261204/recovery.bin`, sha256 3cf92c69…) |
 | everything else | untouched (system, cache, nvram, nvdata, lk, preloader, …) |
@@ -58,6 +58,19 @@ Installed 2026-12-10. Headless (ui=none), OpenRC, SSH over USB.
 
 `recovery` holds the stock image again, but LK gives it the DTB from `boot` (quirk 1), i.e. the mainline
 Lotus DTB, which the stock 3.18 kernel cannot use. Use **Fastboot** mode (still works) or mtkclient instead.
+
+## Screen and power key
+
+- Short press on the power key toggles the LCD backlight (on ↔ off). Busybox `acpid` (default runlevel) runs
+  `/etc/acpi/PWRF/00000080`, which we replaced (it was `poweroff`!) with `deploy/lotus/screen-toggle`.
+- Backlight = `gpio-backlight` on **GPIO69** (high = on): `/sys/class/backlight/backlight/bl_power` (0 on, 4 off).
+  GPIO129 (DISP_PWM function) and GPIO61 do not affect it.
+- Power key = `mtk-pmic-keys` (`/dev/input/event0`). A long press is still handled by the PMIC itself
+  (`mediatek,long-press-mode = <1>`).
+- Kernel r17 is installed by `apk add` on the phone, which regenerates `/boot/boot.img`; that file was checked with
+  `scripts/check_bootimg.py` and `dd`'d to `mmcblk0p7` (sha256 b49be102…). Fallback: `out/boot-nura.img` via fastboot.
+- Only **1 CPU core** runs: cpu1–3 are deleted in the DTS (secondary cores via the stock ATF/PSCI usually hang);
+  MT6753 has 8. Separate follow-up (see mt6735-mainline/mt6735-smp-fix).
 
 ## Updating the system
 
