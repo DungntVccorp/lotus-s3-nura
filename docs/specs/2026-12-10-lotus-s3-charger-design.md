@@ -184,7 +184,15 @@ Nếu kernel mới hỏng: vào Fastboot, `fastboot flash boot out/boot-nura.img
     - nhiệt độ pin cao nhất < 45 °C.
   - Ghi kết quả vào ledger và NOTES.
 
+## Tải dự kiến (người dùng trả lời, 2026-12-10)
+
+- Máy chạy vài service nhỏ, không build. Tải thỉnh thoảng mới cao, không cao liên tục.
+- Vì vậy giữ trần **450 mA**. Không giới hạn CPU, không nâng trần.
+- Nếu Pha 3 thấy pin tụt dần, thì khi đó mới xét lại (hỏi người dùng về cổng USB của .205).
+
 ## Quyết định bổ sung sau khi soát (của Claude, người dùng có thể sửa)
+
+- **Kiểm tra lúc rút/cắm cáp:** người dùng là người rút và cắm lại (họ đã làm vậy trước đây). Nếu không có đồng hồ vạn năng, VBAT được đối chiếu với bảng OCV của máy.
 
 - **Ai xác nhận một pha đã đạt:** Claude, dựa trên số đo. Trước khi bật sạc lần đầu (chuyển từ Pha 1 sang Pha 2), Claude báo số liệu cho người dùng.
 - **Ghi log lâu dài:** mỗi phút ghi một dòng vào `/var/log/battery.csv`, gồm thời gian, VBAT, nhiệt độ, VCDT, trạng thái và `CHRDET`. Dùng một dịch vụ OpenRC nhỏ đọc sysfs. Nhờ đó, phép thử rút cáp (lúc đó mất SSH) và lần chạy 24 giờ đọc lại được sau.
