@@ -1,0 +1,10 @@
+#!/sbin/openrc-run
+# Battery/charger log, one line per minute: /var/log/battery.csv
+description="battery/charger CSV log"
+command=/usr/local/sbin/batterylog
+command_background=true
+pidfile=/run/batterylog.pid
+
+depend() {
+	after local ntpd
+}
