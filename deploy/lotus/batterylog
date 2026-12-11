@@ -1,16 +1,20 @@
 #!/bin/sh
 # batterylog — append one battery/charger sample per minute to /var/log/battery.csv
-# columns: time,vbat_mv,temp_c,status,capacity,usb_online,usb_mv  (empty field = no data yet)
+# columns: time,vbat_mv,ichg_ma,temp_c,status,capacity,usb_online,usb_mv  (empty field = no data yet)
 LOG=${1:-/var/log/battery.csv}
 B=/sys/class/power_supply/battery
 U=/sys/class/power_supply/usb
-[ -s "$LOG" ] || echo "time,vbat_mv,temp_c,status,capacity,usb_online,usb_mv" > "$LOG"
+HDR="time,vbat_mv,ichg_ma,temp_c,status,capacity,usb_online,usb_mv"
+# a log with other columns is kept as $LOG.1
+[ -s "$LOG" ] && [ "$(head -1 "$LOG")" != "$HDR" ] && mv "$LOG" "$LOG.1"
+[ -s "$LOG" ] || echo "$HDR" > "$LOG"
 rd() { cat "$1" 2>/dev/null; }
 while :; do
-	v=$(rd $B/voltage_now); t=$(rd $B/temp); uv=$(rd $U/voltage_now)
+	v=$(rd $B/voltage_now); i=$(rd $B/current_now); t=$(rd $B/temp); uv=$(rd $U/voltage_now)
 	[ -n "$v" ] && v=$((v / 1000))
 	[ -n "$uv" ] && uv=$((uv / 1000))
+	[ -n "$i" ] && i=$((i / 1000))
 	[ -n "$t" ] && t=$(awk -v t="$t" 'BEGIN { printf "%.1f", t / 10 }')
-	echo "$(date -Iseconds),$v,$t,$(rd $B/status),$(rd $B/capacity),$(rd $U/online),$uv" >> "$LOG"
+	echo "$(date -Iseconds),$v,$i,$t,$(rd $B/status),$(rd $B/capacity),$(rd $U/online),$uv" >> "$LOG"
 	sleep 60
 done

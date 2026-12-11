@@ -58,6 +58,25 @@ static void cs_code_clamps(void)
 	CHECK(mt6328_cs_ma(14) == 200);
 }
 
+static void ichg_from_raw(void)
+{
+	/* (ISENSE - BATSNS) across the 68 mOhm sense resistor; 1 LSB = 5400/32768 mV ~ 2.42 mA */
+	int ma = mt6328_ichg_ma(1000 + 82, 1000);
+	CHECK(ma >= 195 && ma <= 202);
+	CHECK(mt6328_ichg_ma(1000, 1000) == 0);
+	CHECK(mt6328_ichg_ma(1000, 1010) < 0);
+}
+
+static void band_valid_rejects(void)
+{
+	CHECK(mt6328_band_valid(50, 70));
+	CHECK(mt6328_band_valid(0, 100));
+	CHECK(!mt6328_band_valid(80, 70));	/* start above end */
+	CHECK(!mt6328_band_valid(70, 70));	/* empty band */
+	CHECK(!mt6328_band_valid(-1, 70));
+	CHECK(!mt6328_band_valid(50, 101));
+}
+
 static const struct mt6328_chg_cfg cfg = {
 	.start_mv = 3789, .stop_mv = 3954, .tmin_dc = 0, .tmax_dc = 450, .thyst_dc = 30, .lowoff_mv = 0,
 };
@@ -148,6 +167,25 @@ static void decide_charger_overvolt_invalid(void)
 	CHECK(mt6328_chg_decide(&st, &in, &cfg) == MT6328_OFF_INVALID);
 }
 
+static void decide_overcurrent_latches(void)
+{
+	struct mt6328_chg_state st = { .charging = true };
+	struct mt6328_chg_in in = valid(3700);
+	in.ichg_ma = 700;	/* far above the 450 mA hard limit */
+	CHECK(mt6328_chg_decide(&st, &in, &cfg) == MT6328_OFF_INVALID);
+	in.ichg_ma = 0;		/* stays off even once the current is gone */
+	CHECK(mt6328_chg_decide(&st, &in, &cfg) == MT6328_OFF_INVALID);
+	CHECK(st.overcurrent);
+}
+
+static void decide_normal_current_ok(void)
+{
+	struct mt6328_chg_state st = { .charging = true };
+	struct mt6328_chg_in in = valid(3700);
+	in.ichg_ma = 230;
+	CHECK(mt6328_chg_decide(&st, &in, &cfg) == MT6328_ON);
+}
+
 static void decide_lowoff_after_3(void)
 {
 	struct mt6328_chg_cfg c = cfg;
@@ -171,6 +209,8 @@ int main(void)
 	ocv();
 	cv_code_clamps();
 	cs_code_clamps();
+	band_valid_rejects();
+	ichg_from_raw();
 	decide_adc_fail_is_invalid();
 	decide_no_vbus_is_off();
 	decide_idle_above_stop_stays_off();
@@ -179,6 +219,8 @@ int main(void)
 	decide_stops_at_stop();
 	decide_hot_blocks_until_hyst();
 	decide_charger_overvolt_invalid();
+	decide_overcurrent_latches();
+	decide_normal_current_ok();
 	decide_lowoff_after_3();
 	printf("all %d checks passed\n", checks);
 	return 0;

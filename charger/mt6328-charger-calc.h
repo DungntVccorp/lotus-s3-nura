@@ -31,6 +31,19 @@ static inline int mt6328_batsns_mv(unsigned int raw15)
 	return (int)(raw15 * 3u * 1800u / 32768u);
 }
 
+/*
+ * Charge current from the CH1 (ISENSE) and CH0 (BATSNS) raw values: the drop across the 68 mOhm
+ * sense resistor (R_SENSE, BSP mt_battery_meter.h), in mA; negative means ISENSE below BATSNS
+ */
+#define MT6328_RSENSE_MOHM	68
+static inline int mt6328_ichg_ma(unsigned int isense_raw15, unsigned int batsns_raw15)
+{
+	int d = (int)isense_raw15 - (int)batsns_raw15;
+
+	/* d * 3 * 1800 / 32768 mV / 68 mOhm * 1000 */
+	return (int)((long long)d * 3 * 1800 * 1000 / (32768LL * MT6328_RSENSE_MOHM));
+}
+
 /* CH2..CH4 (12 bit): raw * 1800 / 4096 mV */
 static inline int mt6328_adc12_mv(unsigned int raw12)
 {
@@ -162,16 +175,24 @@ static inline int mt6328_cs_ma(int code)
 	return mt6328_cs_tbl[code];
 }
 
+/* a state-of-charge band for charge_control_{start,end}_threshold: 0 <= start < end <= 100 */
+static inline bool mt6328_band_valid(int start, int end)
+{
+	return start >= 0 && start < end && end <= 100;
+}
+
 /* ---- charge decision ---- */
 
 #define MT6328_VBAT_MIN_MV	3000
 #define MT6328_VBAT_MAX_MV	4400
 #define MT6328_CHARGER_MAX_MV	6500
 #define MT6328_LOWOFF_COUNT	3
+#define MT6328_ICHG_TRIP_MA	600	/* well above the 450 mA hard limit: something is wrong */
 
 struct mt6328_chg_in {
 	bool adc_ok, vbus, bat_present;
 	int vbat_mv, temp_dc, charger_mv;
+	int ichg_ma;			/* measured charge current */
 };
 
 struct mt6328_chg_cfg {
@@ -182,6 +203,7 @@ struct mt6328_chg_cfg {
 
 struct mt6328_chg_state {
 	bool charging, temp_block;
+	bool overcurrent;		/* latched until the state is reset (reboot) */
 	int low_count;
 };
 
@@ -191,7 +213,9 @@ static inline enum mt6328_verdict mt6328_chg_decide(struct mt6328_chg_state *st,
 						    const struct mt6328_chg_in *in,
 						    const struct mt6328_chg_cfg *cfg)
 {
-	if (!in->adc_ok || !in->bat_present || in->vbat_mv < MT6328_VBAT_MIN_MV ||
+	if (in->ichg_ma > MT6328_ICHG_TRIP_MA)
+		st->overcurrent = true;
+	if (st->overcurrent || !in->adc_ok || !in->bat_present || in->vbat_mv < MT6328_VBAT_MIN_MV ||
 	    in->vbat_mv > MT6328_VBAT_MAX_MV || in->charger_mv > MT6328_CHARGER_MAX_MV) {
 		st->charging = false;
 		return MT6328_OFF_INVALID;
