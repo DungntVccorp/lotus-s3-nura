@@ -75,8 +75,10 @@ Lotus DTB, which the stock 3.18 kernel cannot use. Use **Fastboot** mode (still 
   (`mediatek,long-press-mode = <1>`).
 - Kernel r17 is installed by `apk add` on the phone, which regenerates `/boot/boot.img`; that file was checked with
   `scripts/check_bootimg.py` and `dd`'d to `mmcblk0p7` (sha256 b49be102…). Fallback: `out/boot-nura.img` via fastboot.
-- Only **1 CPU core** runs: cpu1–3 are deleted in the DTS (secondary cores via the stock ATF/PSCI usually hang);
-  MT6753 has 8. Separate follow-up (see mt6735-mainline/mt6735-smp-fix).
+- **All 8 CPU cores** run (kernel r20+). The stock firmware's PSCI CPU_ON does not power the core, so the
+  kernel uses its own enable-method `mediatek,mt6735-smp` (patch 0004, `smp/smp_mt6735.c`): PSCI CPU_ON, then
+  the SPM power-on sequence of the vendor kernel. CPU hotplug works (`echo 0|1 > /sys/devices/system/cpu/cpuN/online`).
+  Details, register baseline and test results: `docs/smp-notes.md`.
 
 ## Updating the system
 

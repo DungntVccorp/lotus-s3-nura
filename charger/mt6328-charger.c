@@ -96,7 +96,7 @@ static const struct { unsigned int reg, mask; } mt6328_adc_out[] = {
 };
 
 #define MT6328_LOOP_MS		10000
-#define MT6328_LOG_EVERY	6	/* one status line per minute, plus every change */
+#define MT6328_LOG_EVERY	60	/* one status line per 10 minutes, plus every change */
 #define MT6328_VBAT_SAMPLES	4
 
 static bool allow_charging;
@@ -243,21 +243,20 @@ static int mt6328_adc_read(struct mt6328_chg *c, int ch, unsigned int *raw)
 
 static int mt6328_measure(struct mt6328_chg *c, struct mt6328_chg_in *in)
 {
-	unsigned int raw = 0, sum = 0, isum = 0, val = 0;
+	unsigned int raw = 0, sum = 0, val = 0;
 	int i, ret = 0;
 
 	in->adc_ok = true;
-	/* BATSNS and ISENSE in pairs, so both sides of the sense resistor are read close together */
+	/*
+	 * ISENSE (CH1) reads ~23 mV in every state on the Lotus S3, so the charge current is not
+	 * measured (in->ichg_ma stays 0).
+	 */
 	for (i = 0; i < MT6328_VBAT_SAMPLES && !ret; i++) {
 		ret = mt6328_adc_read(c, CH_BATSNS, &raw);
 		sum += raw;
-		if (!ret)
-			ret = mt6328_adc_read(c, CH_ISENSE, &raw);
-		isum += raw;
 	}
 	if (!ret) {
 		in->vbat_mv = mt6328_batsns_mv(sum / MT6328_VBAT_SAMPLES);
-		in->ichg_ma = mt6328_ichg_ma(isum / MT6328_VBAT_SAMPLES, sum / MT6328_VBAT_SAMPLES);
 		ret = mt6328_adc_read(c, CH_BATON, &raw);
 	}
 	if (!ret && !mt6328_ntc_temp_dc(mt6328_adc12_mv(raw), &in->temp_dc))
@@ -321,8 +320,8 @@ static void mt6328_work(struct work_struct *work)
 		orderly_poweroff(true);
 	}
 	if (v != c->verdict || c->runs % MT6328_LOG_EVERY == 0)
-		dev_info(c->dev, "vbat=%d ichg=%d temp=%d.%d charger=%d chrdet=%d bat=%d adc=%d%s verdict=%s chr_en=%d%s%s%s\n",
-			 in.vbat_mv, in.ichg_ma, in.temp_dc / 10, abs(in.temp_dc % 10), in.charger_mv, in.vbus,
+		dev_info(c->dev, "vbat=%d temp=%d.%d charger=%d chrdet=%d bat=%d adc=%d%s verdict=%s chr_en=%d%s%s%s\n",
+			 in.vbat_mv, in.temp_dc / 10, abs(in.temp_dc % 10), in.charger_mv, in.vbus,
 			 in.bat_present, in.adc_ok, ret ? " (adc timeout)" : "", verdict_name[v], c->hw_on,
 			 allow_charging ? "" : " (charging not allowed: measure only)",
 			 stop_kicking ? " (stop_kicking)" : "",
@@ -340,7 +339,6 @@ static enum power_supply_property mt6328_bat_props[] = {
 	POWER_SUPPLY_PROP_PRESENT,
 	POWER_SUPPLY_PROP_HEALTH,
 	POWER_SUPPLY_PROP_VOLTAGE_NOW,
-	POWER_SUPPLY_PROP_CURRENT_NOW,
 	POWER_SUPPLY_PROP_TEMP,
 	POWER_SUPPLY_PROP_CAPACITY,
 	POWER_SUPPLY_PROP_CHARGE_CONTROL_START_THRESHOLD,
@@ -357,7 +355,7 @@ static int mt6328_bat_get(struct power_supply *psy, enum power_supply_property p
 
 	mutex_lock(&c->lock);
 	if (!c->have_data && (psp == POWER_SUPPLY_PROP_VOLTAGE_NOW || psp == POWER_SUPPLY_PROP_TEMP ||
-			      psp == POWER_SUPPLY_PROP_CAPACITY || psp == POWER_SUPPLY_PROP_CURRENT_NOW)) {
+			      psp == POWER_SUPPLY_PROP_CAPACITY)) {
 		mutex_unlock(&c->lock);
 		return -ENODATA;
 	}
@@ -386,10 +384,6 @@ static int mt6328_bat_get(struct power_supply *psy, enum power_supply_property p
 		break;
 	case POWER_SUPPLY_PROP_VOLTAGE_NOW:
 		val->intval = c->in.vbat_mv * 1000;
-		break;
-	case POWER_SUPPLY_PROP_CURRENT_NOW:
-		/* charge current through the sense resistor (positive into the battery) */
-		val->intval = c->in.ichg_ma * 1000;
 		break;
 	case POWER_SUPPLY_PROP_TEMP:
 		val->intval = c->in.temp_dc;

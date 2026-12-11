@@ -1,5 +1,7 @@
 #!/bin/bash
 # deploy_kernel.sh <pkgrel> — install linux-postmarketos-mediatek-mt6735-7.0.10-r<pkgrel> on the Lotus S3 and boot it.
+#  EXTRA_APKS="name.apk ..."  more packages from the build volume, installed in the same apk add
+#  (the header cmdline is printed for reference only: stock LK drops it, the kernel uses CONFIG_CMDLINE_FORCE)
 #  1. copy the apk out of the build volume   2. scp + apk add on the phone (regenerates /boot/boot.img)
 #  3. pull /boot/boot.img back, check it with check_bootimg.py   4. dd it to mmcblk0p7 (PARTNAME=boot), verify sha256
 #  5. reboot, wait for SSH, print uname -v. Stops at the first failure. Fallback: fastboot flash boot out/boot-nura.img
@@ -13,17 +15,24 @@ scp_() { SSH_ASKPASS=$S/ap.sh SSH_ASKPASS_REQUIRE=force DISPLAY=x scp -F /dev/nu
 	-o ServerAliveInterval=5 -o UserKnownHostsFile=$S/known_hosts "$@" < /dev/null; }
 die() { echo "deploy_kernel: $*" >&2; exit 1; }
 
-echo "== 1. apk r$R"
-$W/nura.sh sh -c "cp /pmb/packages/edge/aarch64/$APK /work/out/" || die "no $APK in the build volume"
+echo "== 1. apk r$R ${EXTRA_APKS:++ $EXTRA_APKS}"
+for a in $APK $EXTRA_APKS; do
+	$W/nura.sh sh -c "cp /pmb/packages/edge/aarch64/$a /work/out/" || die "no $a in the build volume"
+done
 
 echo "== 2. install on $PH_IP"
-scp_ "$OUT/$APK" "user@$PH_IP:/tmp/" || die "scp apk failed"
-$OUT/phsudo.sh "apk add --allow-untrusted /tmp/$APK 2>&1 | tail -2" 120 | grep -v '^Connection'
+TMPS=""
+for a in $APK $EXTRA_APKS; do
+	scp_ "$OUT/$a" "user@$PH_IP:/tmp/" || die "scp $a failed"; TMPS="$TMPS /tmp/$a"
+done
+$OUT/phsudo.sh "apk add --allow-untrusted$TMPS 2>&1 | tail -2" 120 | grep -v '^Connection'
 
 echo "== 3. pull + check boot.img"
 scp_ "user@$PH_IP:/boot/boot.img" "$OUT/boot-r$R.img" || scp_ "user@$PH_IP:/boot/boot.img" "$OUT/boot-r$R.img" \
 	|| die "pull boot.img failed"
 python3 -I $W/scripts/check_bootimg.py "$OUT/boot-r$R.img" || die "check_bootimg failed"
+CMDLINE=$(dd if="$OUT/boot-r$R.img" bs=1 skip=64 count=512 2>/dev/null | tr -d '\0')
+echo "header cmdline (ignored by LK): $CMDLINE"
 SIZE=$(stat -f %z "$OUT/boot-r$R.img"); SHA=$(shasum -a 256 "$OUT/boot-r$R.img" | cut -c1-64)
 echo "boot-r$R.img size=$SIZE sha256=${SHA:0:16}"
 
