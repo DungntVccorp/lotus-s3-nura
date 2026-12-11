@@ -4,6 +4,8 @@ Installed 2026-12-10. Headless (ui=none), OpenRC, SSH over USB.
 
 ## Access
 
+- **Addresses** below and in `deploy/` are placeholders (`@LAN_IP@`, `@HOST_IP@`, `@IPHONE_IP@`, `@LAN_DNS@`);
+  the real values live in the git-ignored `site.env` (template: `site.env.example`).
 - **Home: USB port 1 of .205** (Armbian, `root@@HOST_IP@`), next to the iPhone. From the LAN:
   `ssh user@@LAN_IP@`. The password was set by the owner at install time.
 - How it works (mirrors the iPhone, which is `usb0` / @IPHONE_IP@ on .205):

@@ -8,8 +8,9 @@
 set -eo pipefail
 R=${1:?usage: deploy_kernel.sh <pkgrel>}
 W=$HOME/nura-work; OUT=$W/out
-export PH_IP=${PH_IP:-@LAN_IP@}
-S=$ASKPASS_DIR
+[ -f "$W/site.env" ] && . "$W/site.env"   # PH_IP, ASKPASS_DIR (git-ignored; see site.env.example)
+export PH_IP=${PH_IP:?set PH_IP or LAN_IP in site.env}
+S=${ASKPASS_DIR:?set ASKPASS_DIR in site.env}
 APK=linux-postmarketos-mediatek-mt6735-7.0.10-r$R.apk
 scp_() { SSH_ASKPASS=$S/ap.sh SSH_ASKPASS_REQUIRE=force DISPLAY=x scp -F /dev/null -q -o ConnectTimeout=10 \
 	-o ServerAliveInterval=5 -o UserKnownHostsFile=$S/known_hosts "$@" < /dev/null; }
