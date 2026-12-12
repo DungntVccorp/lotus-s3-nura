@@ -75,12 +75,24 @@ Lotus DTB, which the stock 3.18 kernel cannot use. Use **Fastboot** mode (still 
   in `~/statusd` (cargo from apk, ~1 min), binary copied to `/usr/local/sbin/statusd`.
 - Power key = `mtk-pmic-keys` (`/dev/input/event0`). A long press is still handled by the PMIC itself
   (`mediatek,long-press-mode = <1>`).
-- Kernel r17 is installed by `apk add` on the phone, which regenerates `/boot/boot.img`; that file was checked with
-  `scripts/check_bootimg.py` and `dd`'d to `mmcblk0p7` (sha256 b49be102…). Fallback: `out/boot-nura.img` via fastboot.
+- Kernel r21 is installed by `scripts/deploy_kernel.sh 21`: `apk add` on the phone regenerates `/boot/boot.img`, the
+  script checks it with `scripts/check_bootimg.py` and `dd`s it to `mmcblk0p7` (sha256 9a0026c4…). Fallback: `out/boot-nura.img` via fastboot.
 - **All 8 CPU cores** run (kernel r20+). The stock firmware's PSCI CPU_ON does not power the core, so the
   kernel uses its own enable-method `mediatek,mt6735-smp` (patch 0004, `smp/smp_mt6735.c`): PSCI CPU_ON, then
   the SPM power-on sequence of the vendor kernel. CPU hotplug works (`echo 0|1 > /sys/devices/system/cpu/cpuN/online`).
   Details, register baseline and test results: `docs/smp-notes.md`.
+- **Battery/charger** (decided 2026-12-12): driver `mt6328-charger` (patch 0003, `charger/`) is **measure-only**.
+  - It reports voltage, temperature, capacity and USB presence (`/sys/class/power_supply/{battery,usb}`).
+  - `batterylog` writes one CSV line per minute to `/var/log/battery.csv`.
+  - It does not drive the PMIC charger (no `mediatek,allow-charging` in the DT). The reason: on the .205 port
+    the PMIC charger (200 mA) cannot keep up with the load, while a charging path outside its control keeps
+    the battery full on its own.
+  - That path holds 4.35–4.367 V and stops now and then; the battery then falls to about 4.21 V in roughly
+    40 min, and charging starts again. Overnight log: `out/battery-r20-20261212.csv`, 30.7–33.5 °C.
+  - So the battery sits at 95–100 %. Safe, but it ages faster than the 50–70 % band in
+    `docs/specs/2026-12-10-lotus-s3-charger-design.md` would allow; the band cannot be reached this way.
+  - Low battery (r21+), 3 readings in a row: power off cleanly at ≤ 3450 mV on battery, or at ≤ 3400 mV with
+    USB present (supply too weak for the load). Booting on USB at 3400–3450 mV keeps running.
 
 ## Updating the system
 

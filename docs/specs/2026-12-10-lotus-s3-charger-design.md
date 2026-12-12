@@ -1,5 +1,9 @@
 # Thiết kế: driver sạc pin cho VNPT Lotus S3 (MT6328), chế độ server cắm USB 24/24
 
+> **Status 2026-12-12:** charging control was dropped. On the real power source the PMIC charger cannot keep up,
+> and a charging path outside its control keeps the battery at 4.35 V. The driver ships measure-only, with a
+> USB-aware low-battery poweroff. See NOTES.md "Battery/charger".
+
 Ngày: 2026-12-10. Tiếp nối việc cài Nura + kernel mainline 7.0.10 (xem `NOTES.md`).
 
 ## Mục đích

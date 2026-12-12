@@ -191,7 +191,9 @@ static void decide_lowoff_after_3(void)
 	struct mt6328_chg_cfg c = cfg;
 	struct mt6328_chg_state st = { 0 };
 	struct mt6328_chg_in in = valid(3440);
+	in.vbus = false;		/* on battery */
 	c.lowoff_mv = 3450;
+	c.lowoff_usb_mv = 3400;
 	CHECK(mt6328_chg_decide(&st, &in, &c) != MT6328_POWEROFF);
 	CHECK(mt6328_chg_decide(&st, &in, &c) != MT6328_POWEROFF);
 	CHECK(mt6328_chg_decide(&st, &in, &c) == MT6328_POWEROFF);
@@ -199,6 +201,40 @@ static void decide_lowoff_after_3(void)
 	st = (struct mt6328_chg_state){ 0 };
 	for (int i = 0; i < 5; i++)
 		CHECK(mt6328_chg_decide(&st, &in, &cfg) != MT6328_POWEROFF);
+}
+
+/* USB present: a reading between the two thresholds keeps the phone up (the boot-on-USB case);
+ * only a battery still falling below lowoff_usb_mv, i.e. a supply too weak for the load, powers off */
+static void decide_lowoff_on_usb_needs_lower(void)
+{
+	struct mt6328_chg_cfg c = cfg;
+	struct mt6328_chg_state st = { 0 };
+	struct mt6328_chg_in in = valid(3440);
+	c.lowoff_mv = 3450;
+	c.lowoff_usb_mv = 3400;
+	for (int i = 0; i < 5; i++)
+		CHECK(mt6328_chg_decide(&st, &in, &c) != MT6328_POWEROFF);
+	in = valid(3390);
+	CHECK(mt6328_chg_decide(&st, &in, &c) != MT6328_POWEROFF);
+	CHECK(mt6328_chg_decide(&st, &in, &c) != MT6328_POWEROFF);
+	CHECK(mt6328_chg_decide(&st, &in, &c) == MT6328_POWEROFF);
+}
+
+/* the 3-reading count restarts when a reading is above the threshold that applies to it */
+static void decide_lowoff_count_resets(void)
+{
+	struct mt6328_chg_cfg c = cfg;
+	struct mt6328_chg_state st = { 0 };
+	struct mt6328_chg_in low = valid(3440), usb_mid = valid(3440);
+	low.vbus = false;
+	c.lowoff_mv = 3450;
+	c.lowoff_usb_mv = 3400;
+	CHECK(mt6328_chg_decide(&st, &low, &c) != MT6328_POWEROFF);
+	CHECK(mt6328_chg_decide(&st, &low, &c) != MT6328_POWEROFF);
+	CHECK(mt6328_chg_decide(&st, &usb_mid, &c) != MT6328_POWEROFF);	/* USB back: resets */
+	CHECK(mt6328_chg_decide(&st, &low, &c) != MT6328_POWEROFF);
+	CHECK(mt6328_chg_decide(&st, &low, &c) != MT6328_POWEROFF);
+	CHECK(mt6328_chg_decide(&st, &low, &c) == MT6328_POWEROFF);
 }
 
 int main(void)
@@ -222,6 +258,8 @@ int main(void)
 	decide_overcurrent_latches();
 	decide_normal_current_ok();
 	decide_lowoff_after_3();
+	decide_lowoff_on_usb_needs_lower();
+	decide_lowoff_count_resets();
 	printf("all %d checks passed\n", checks);
 	return 0;
 }

@@ -114,6 +114,7 @@ MODULE_PARM_DESC(td, "RG_CHRWDT_TD code for the charger watchdog (0 = 4 s; LK us
 #define MT6328_VBAT_OV_4300MV	2
 #define MT6328_VCDT_HV_6500MV	10
 #define MT6328_LOWOFF_MV	3450
+#define MT6328_LOWOFF_USB_MV	3400	/* USB present but the battery still falls: supply too weak */
 #define MT6328_CV_MARGIN_MV	100
 
 struct mt6328_chg {
@@ -142,7 +143,8 @@ static void mt6328_update_cfg(struct mt6328_chg *c)
 	c->cfg.tmin_dc = 0;
 	c->cfg.tmax_dc = 450;
 	c->cfg.thyst_dc = 30;
-	c->cfg.lowoff_mv = allow_charging ? MT6328_LOWOFF_MV : 0;
+	c->cfg.lowoff_mv = MT6328_LOWOFF_MV;		/* also in measure-only mode: a clean */
+	c->cfg.lowoff_usb_mv = MT6328_LOWOFF_USB_MV;	/* shutdown beats a brownout */
 }
 
 static int mt6328_cv_target_code(struct mt6328_chg *c)
@@ -295,7 +297,6 @@ static void mt6328_work(struct work_struct *work)
 	c->in = in;
 	if (in.adc_ok)
 		c->have_data = true;
-	c->cfg.lowoff_mv = allow_charging ? MT6328_LOWOFF_MV : 0;
 	if (td > 3)
 		td = 3;		/* never a longer watchdog than LK's */
 	v = mt6328_chg_decide(&c->st, &in, &c->cfg);

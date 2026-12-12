@@ -198,7 +198,8 @@ struct mt6328_chg_in {
 struct mt6328_chg_cfg {
 	int start_mv, stop_mv;		/* band: start charging at or below, stop at or above */
 	int tmin_dc, tmax_dc, thyst_dc;	/* charge only within [tmin, tmax]; once blocked, need hyst back */
-	int lowoff_mv;			/* power off after 3 readings at or below; 0 disables */
+	int lowoff_mv;			/* on battery: power off after 3 readings at or below; 0 disables */
+	int lowoff_usb_mv;		/* same with USB present (supply too weak for the load); 0 disables */
 };
 
 struct mt6328_chg_state {
@@ -221,7 +222,9 @@ static inline enum mt6328_verdict mt6328_chg_decide(struct mt6328_chg_state *st,
 		return MT6328_OFF_INVALID;
 	}
 
-	if (cfg->lowoff_mv > 0 && in->vbat_mv <= cfg->lowoff_mv) {
+	int lowoff = in->vbus ? cfg->lowoff_usb_mv : cfg->lowoff_mv;
+
+	if (lowoff > 0 && in->vbat_mv <= lowoff) {
 		if (++st->low_count >= MT6328_LOWOFF_COUNT) {
 			st->charging = false;
 			return MT6328_POWEROFF;
